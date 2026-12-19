@@ -1,0 +1,69 @@
+name: Check Traceability
+
+on:
+  schedule:
+    # 9h sáng thứ Hai hàng tuần (lưu ý GitHub Actions cron dùng giờ UTC; 09:00 giờ VN UTC+7 tương ứng 02:00 UTC)
+    - cron: '0 9 * * 1'
+  workflow_dispatch: # Cho phép chạy thủ công từ tab Actions
+
+permissions:
+  issues: read
+  contents: read
+
+jobs:
+  check-gaps:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Find orphan UC without FEAT ID
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "=== Kiểm tra Traceability: UC không liên kết FEAT ID ==="
+
+          UC_JSON=$(gh issue list \
+            --repo "${{ github.repository }}" \
+            --state open \
+            --label "use-case" \
+            --limit 200 \
+            --json number,title,body,url)
+
+          TOTAL_UC=$(echo "$UC_JSON" | jq 'length')
+
+          # Phát hiện UC thiếu dòng "FEAT ID:" hoặc vẫn để trống / giữ placeholder mặc định trong template
+          ORPHANS=$(echo "$UC_JSON" | jq -r '
+            .[]
+            | select(
+                ((.body // "") | test("FEAT ID:") | not)
+                or ((.body // "") | test("FEAT ID:[ \\t]*(<!--|\\r?$|\\r?\\n)"))
+              )
+            | "UC #\(.number): \(.title) (\(.url))"
+          ')
+
+          {
+            echo "## Báo cáo kiểm tra Traceability (TMS)"
+            echo "- Tổng số UC đang mở: **$TOTAL_UC**"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ -n "$ORPHANS" ]; then
+            ORPHAN_COUNT=$(echo "$ORPHANS" | wc -l | tr -d ' ')
+            echo "Phát hiện $ORPHAN_COUNT UC chưa liên kết FEAT ID:"
+            echo "$ORPHANS"
+            while IFS= read -r line; do
+              echo "::warning::$line chưa có liên kết FEAT ID hợp lệ"
+            done <<< "$ORPHANS"
+
+            {
+              echo "- UC chưa liên kết \`FEAT ID:\`: **$ORPHAN_COUNT**"
+              echo ""
+              echo "### Danh sách UC thiếu liên kết"
+              echo "$ORPHANS" | sed 's/^/- /'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          else
+            echo "Tất cả $TOTAL_UC UC đang mở đều đã liên kết FEAT ID hợp lệ."
+            {
+              echo "- UC chưa liên kết \`FEAT ID:\`: **0** (Đạt 100%)"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi

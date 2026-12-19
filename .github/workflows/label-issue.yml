@@ -1,0 +1,74 @@
+name: Auto-label new issues
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  issues: write
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Auto-assign RE labels on issue opened
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const issue = context.payload.issue;
+            const title = issue.title || '';
+            const body = issue.body || '';
+            const existing = new Set((issue.labels || []).map(l => l.name));
+
+            // Lấy danh sách label đang tồn tại trên repo để tránh lỗi 422 khi label chưa được khởi tạo
+            const repoLabels = await github.paginate(github.rest.issues.listLabelsForRepo, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              per_page: 100
+            });
+            const available = new Set(repoLabels.map(l => l.name));
+
+            const toAdd = new Set();
+
+            // 1. Gán label loại yêu cầu dựa theo prefix tiêu đề
+            if (/^\[FEAT\]/i.test(title)) toAdd.add('feature');
+            if (/^\[UC\]/i.test(title)) toAdd.add('use-case');
+            if (/^\[NEED\]/i.test(title)) toAdd.add('need');
+            if (/^\[SUPL\]/i.test(title)) toAdd.add('non-functional');
+            if (/^\[CR\]/i.test(title)) toAdd.add('change-request');
+            if (/^\[BUG\]/i.test(title)) toAdd.add('bug');
+
+            // 2. Nhận diện NEED-01 / NEED-02 / NEED-03 nếu được đề cập trong tiêu đề hoặc nội dung
+            for (const needId of ['NEED-01', 'NEED-02', 'NEED-03']) {
+              if (title.includes(needId) || body.includes(needId)) {
+                toAdd.add(needId);
+              }
+            }
+
+            // 3. Nhận diện nhãn FURPS+ nếu được đề cập
+            for (const furps of ['FURPS-F', 'FURPS-U', 'FURPS-R', 'FURPS-P', 'FURPS-S']) {
+              if (title.includes(furps) || body.includes(furps)) {
+                toAdd.add(furps);
+              }
+            }
+
+            // 4. Tự động gán trạng thái needs-analysis nếu chưa có nhãn trạng thái và không phải bug
+            const statusLabels = ['needs-analysis', 'ready-for-dev', 'in-progress', 'blocked'];
+            const hasStatus = statusLabels.some(s => existing.has(s) || toAdd.has(s));
+            const isBug = existing.has('bug') || toAdd.has('bug');
+            if (!isBug && !hasStatus) {
+              toAdd.add('needs-analysis');
+            }
+
+            const labelsToApply = [...toAdd].filter(l => available.has(l) && !existing.has(l));
+            if (labelsToApply.length > 0) {
+              await github.rest.issues.addLabels({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issue.number,
+                labels: labelsToApply
+              });
+              core.info(`Đã gán labels cho #${issue.number}: ${labelsToApply.join(', ')}`);
+            } else {
+              core.info(`Không có label mới cần gán cho #${issue.number}.`);
+            }

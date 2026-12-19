@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Xem Kanban Board
+    url: https://github.com/hoangducviet04012006-ux/tms-requirements/projects/1
+    about: Xem trạng thái các yêu cầu trên Kanban board
+  - name: Xem Traceability Matrix
+    url: https://github.com/hoangducviet04012006-ux/tms-requirements/wiki/Traceability
+    about: Xem ma trận traceability NEED-FEAT-UC-SUPL
+  - name: Câu hỏi về quy trình RE
+    url: https://github.com/hoangducviet04012006-ux/tms-requirements/discussions
+    about: Đặt câu hỏi về quy trình RE trong GitHub Discussions
