@@ -77,6 +77,7 @@ Repository quản lý yêu cầu (Requirements Management) cho dự án **Hệ t
     └── check-traceability.yml# Kiểm tra UC thiếu FEAT ID: định kỳ thứ Hai 9h sáng
 setup-github-rm.ps1           # Script PowerShell (Windows) khởi tạo Labels, Milestones & Issues mẫu
 setup-github-rm.sh            # Script Bash (Linux/macOS/Git Bash) tương đương
+tms-rm-data.json              # Dữ liệu chuẩn hóa (UTF-8) cho Labels, Milestones và bộ Issues mẫu TMS
 ```
 
 ---
